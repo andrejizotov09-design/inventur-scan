@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#257de0">
+<title>Инвентура — сканер</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<style>
+  :root { --page:#f4f5f7; --surf:#fff; --text:#191919; --sec:#666; --line:#e7e7e7; --acc:#257de0; --ok:#006c10; --bad:#c0392b; --warn:#fbb315; }
+  @media (prefers-color-scheme: dark) { :root { --page:#0f0f10; --surf:#191919; --text:#efefef; --sec:#9c9c9c; --line:#303030; --acc:#338ced; --ok:#53c556; --bad:#eb6263; } }
+  * { box-sizing: border-box; }
+  html, body { margin:0; background:var(--page); color:var(--text); font:15px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
+  main { max-width:560px; margin:0 auto; padding:12px 16px 96px; }
+  h1 { font-size:18px; font-weight:600; margin:4px 0 12px; }
+  .small { font-size:13px; color:var(--sec); }
+  .bar { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+  button { font:inherit; font-weight:600; border:0; border-radius:10px; padding:14px 16px; min-height:52px; background:var(--surf); color:var(--text); border:1px solid var(--line); }
+  button.pri { background:var(--acc); color:#fff; border-color:var(--acc); }
+  button.bad { color:var(--bad); }
+  button.wide { width:100%; }
+  button:disabled { opacity:.45; }
+  input { font:inherit; font-size:22px; width:100%; padding:12px; border-radius:10px; border:1px solid var(--line); background:var(--surf); color:var(--text); }
+  section { background:var(--surf); border-top:1px solid var(--line); border-bottom:1px solid var(--line); margin:12px -16px; padding:12px 16px; }
+  .hidden { display:none !important; }
+  .warnbar { background:var(--warn); color:#191919; padding:10px 12px; border-radius:8px; margin:8px 0; }
+  .err { color:var(--bad); font-weight:600; min-height:1.4em; }
+  #video { width:100%; aspect-ratio:4/3; object-fit:cover; background:#000; border-radius:10px; display:block; }
+  .camwrap { position:relative; }
+  .camwrap .aim { position:absolute; left:10%; right:10%; top:45%; height:0; border-top:2px solid #eb6263; }
+  .code { font-size:22px; letter-spacing:1px; font-variant-numeric:tabular-nums; word-break:break-all; }
+  .code b { font-size:28px; }
+  .rows { list-style:none; margin:0; padding:0; }
+  .rows li { display:flex; align-items:center; gap:8px; padding:8px 0; border-bottom:1px solid var(--line); }
+  .rows li .main { flex:1; min-width:0; }
+  .rows li.void .main { text-decoration:line-through; color:var(--sec); }
+  .rows li button { min-height:40px; padding:8px 10px; font-size:13px; }
+  .seg { display:flex; gap:0; }
+  .seg button { flex:1; border-radius:0; }
+  .seg button:first-child { border-radius:10px 0 0 10px; } .seg button:last-child { border-radius:0 10px 10px 0; }
+  .seg button.on { background:var(--acc); color:#fff; border-color:var(--acc); }
+  .sheet { position:fixed; inset:0; background:rgba(0,0,0,.45); display:flex; align-items:flex-end; justify-content:center; z-index:10; }
+  .sheet > div { background:var(--surf); width:100%; max-width:560px; padding:16px; border-radius:14px 14px 0 0; max-height:92vh; overflow:auto; }
+  .stack > * + * { margin-top:10px; }
+  .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  #toast { position:fixed; left:50%; bottom:20px; transform:translateX(-50%); background:var(--ok); color:#fff; padding:12px 18px; border-radius:10px; font-weight:600; z-index:20; }
+  #toast.bad { background:var(--bad); }
+</style>
+</head>
+<body>
+<main>
+  <!-- Zone screen -->
+  <div id="zoneScreen" class="stack">
+    <h1>Инвентура: выбор зоны</h1>
+    <div class="small">Телефон <b id="devId">…</b> · записей <span id="allCount">0</span> · не выгружено <b id="unexp0">0</b></div>
+    <div id="storeWarn" class="warnbar hidden"></div>
+    <label class="small" for="zoneInput">Зона / стеллаж (например R02, FROST3, LAGER, THEKE)</label>
+    <input id="zoneInput" list="zoneList" autocomplete="off" autocapitalize="characters" placeholder="R02">
+    <datalist id="zoneList"></datalist>
+    <div id="zoneErr" class="err"></div>
+    <button id="zoneGo" class="pri wide">Начать / продолжить зону</button>
+    <section>
+      <div class="small">Зоны на этом телефоне</div>
+      <ul id="zoneRows" class="rows"></ul>
+    </section>
+    <button id="exportAll0" class="wide">Выгрузить файлы (всё с этого телефона)</button>
+    <details>
+      <summary class="small">После инвентуры: удалить данные с телефона</summary>
+      <p class="small">Только когда всё выгружено и файлы проверены на ПК.</p>
+      <button id="wipe" class="bad wide">Удалить все записи</button>
+    </details>
+    <div class="small">Версия <span id="ver"></span></div>
+  </div>
+
+  <!-- Scan screen -->
+  <div id="scanScreen" class="hidden stack">
+    <div class="bar"><h1 style="margin:0;flex:1">Зона <span id="zoneName"></span></h1><span class="small">телефон <span id="devId2"></span></span></div>
+    <div class="small">в зоне записей <b id="zoneCount">0</b> · не выгружено <b id="unexp">0</b> · распознавание: <span id="decoderName">…</span></div>
+    <div class="camwrap"><video id="video" playsinline muted></video><div class="aim"></div></div>
+    <div id="camMsg" class="warnbar hidden"></div>
+    <div class="grid2">
+      <button id="manualBtn">Ввести вручную</button>
+      <button id="torchBtn" class="hidden">Фонарик</button>
+    </div>
+    <div class="grid2">
+      <button id="exportAll">Выгрузить файлы</button>
+      <button id="closeZone" class="pri">Зона готова</button>
+    </div>
+    <section>
+      <div class="small">Последние записи в зоне (новые сверху)</div>
+      <ul id="rows" class="rows"></ul>
+    </section>
+    <button id="backBtn" class="wide">← к выбору зоны (зона остаётся открытой)</button>
+  </div>
+</main>
+
+<!-- Quantity sheet -->
+<div id="qtySheet" class="sheet hidden"><div class="stack">
+  <div class="small" id="qtySrc"></div>
+  <div class="code" id="qtyCode"></div>
+  <div id="qtyInfo" class="warnbar hidden"></div>
+  <div class="seg"><button id="uPcs">шт</button><button id="uKg">кг</button></div>
+  <input id="qtyInput" inputmode="decimal" autocomplete="off" placeholder="количество">
+  <div id="qtyErr" class="err"></div>
+  <div id="saveOne"><button id="qtySave" class="pri wide">Сохранить</button></div>
+  <div id="saveTwo" class="grid2 hidden"><button id="qtyAdd" class="pri">Добавить (+)</button><button id="qtyReplace">Пересчёт: заменить</button></div>
+  <button id="qtyCancel" class="wide">Отмена (не записывать)</button>
+</div></div>
+
+<!-- Manual entry sheet -->
+<div id="manSheet" class="sheet hidden"><div class="stack">
+  <h1>Ввести вручную</h1>
+  <div class="seg"><button id="kEan" class="on">Штрихкод (EAN)</button><button id="kArt">Номер артикула / PLU</button></div>
+  <input id="manInput" inputmode="numeric" autocomplete="off" autocapitalize="characters" placeholder="13 или 8 цифр">
+  <div id="manErr" class="err"></div>
+  <button id="manOk" class="pri wide">Дальше: количество</button>
+  <button id="manCancel" class="wide">Отмена</button>
+</div></div>
+
+<!-- Question dialog -->
+<div id="askSheet" class="sheet hidden"><div class="stack">
+  <div id="askText" style="font-size:18px"></div>
+  <input id="askInput" class="hidden" autocomplete="off">
+  <div id="askBtns" class="stack"></div>
+</div></div>
+
+<div id="toast" class="hidden"></div>
+<script src="logic.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
