@@ -1,0 +1,10 @@
+{
+  "name": "Инвентура — сканер",
+  "short_name": "Инвентура",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f4f5f7",
+  "theme_color": "#257de0",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml" }]
+}
