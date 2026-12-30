@@ -1,6 +1,6 @@
 // Offline: the app shell comes from the cache; data lives in IndexedDB, not here.
 // Bump CACHE with every change of a file below (and VERSION in app.js).
-const CACHE = 'inv-2026-12-30.3';
+const CACHE = 'inv-2026-12-30.4';
 const FILES = ['./', 'index.html', 'app.js', 'logic.js', 'manifest.json', 'icon.svg',
   'vendor/zxing-library-0.23.0/zxing.min.js', 'vendor/zxing-library-0.23.0/LICENSE'];
 
