@@ -1,7 +1,7 @@
 // Inventory scanner PWA. Every record is written to IndexedDB before the screen says "saved";
 // the journal is append-only (voids are records too). Data never leaves the phone except by "Выгрузить файлы".
 'use strict';
-const VERSION = '2026-12-30.3';
+const VERSION = '2026-12-30.4';
 const L = window.InvLogic;
 const $ = (id) => document.getElementById(id);
 
